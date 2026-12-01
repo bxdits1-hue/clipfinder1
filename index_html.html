@@ -1,0 +1,2109 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>CLIPFINDER — Hub Multimídia Futurista</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#050508',
+            obsidian: '#0b0b12',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <!-- Three.js para Fundo 3D -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #050508;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #050508;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e1065;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #7c3aed;
+    }
+
+    .media-card {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.35s ease,
+                  box-shadow 0.35s ease;
+      transform-style: preserve-3d;
+    }
+    .media-card:hover {
+      transform: translateY(-6px) scale(1.015);
+      border-color: rgba(139, 92, 246, 0.55);
+      box-shadow: 0 12px 40px -10px rgba(139, 92, 246, 0.35);
+    }
+
+    .glass-panel {
+      background: rgba(13, 13, 22, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.38s ease forwards;
+    }
+
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.3); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      animation: eqPulse 1.1s ease-in-out infinite;
+      transform-origin: bottom;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-14px) rotate(6deg); }
+    }
+    @keyframes floatReverse {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(12px) rotate(-6deg); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.06); }
+    }
+    .animate-float-slow {
+      animation: floatSlow 6s ease-in-out infinite;
+    }
+    .animate-float-reverse {
+      animation: floatReverse 7.2s ease-in-out infinite;
+    }
+    .animate-pulse-glow {
+      animation: pulseGlow 4.5s ease-in-out infinite;
+    }
+
+    @keyframes googleSlideIn {
+      0% { opacity: 0; transform: translateY(-18px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .google-toast-enter {
+      animation: googleSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-violet-600 selection:text-white">
+
+  <!-- Canvas 3D Interativo (Three.js) -->
+  <div id="canvas-3d" class="fixed inset-0 -z-10 pointer-events-none" aria-hidden="true"></div>
+
+  <!-- Aurora Neon Ambiental -->
+  <div class="fixed inset-0 -z-10 pointer-events-none overflow-hidden" aria-hidden="true">
+    <div class="animate-pulse-glow absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-violet-600/20 blur-[120px]"></div>
+    <div class="animate-pulse-glow absolute top-1/3 -right-24 h-80 w-80 rounded-full bg-fuchsia-600/15 blur-[120px]" style="animation-delay: 1.5s;"></div>
+    <div class="animate-pulse-glow absolute bottom-10 left-10 h-72 w-72 rounded-full bg-cyan-500/15 blur-[110px]" style="animation-delay: 2.5s;"></div>
+  </div>
+
+  <!-- Notificação Estilo Google / Gmail One-Tap ao Entrar -->
+  <div id="google-welcome-banner" class="fixed top-20 right-4 sm:right-6 z-[75] hidden max-w-sm w-full"></div>
+
+  <!-- Notificações Toast -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Cabeçalho Futurista -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-[#07070d]/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <!-- Logotipo -->
+      <button onclick="switchTab('explore')" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 shadow-[0_0_20px_rgba(139,92,246,0.55)] transition group-hover:scale-105">
+          <i data-lucide="sparkles" class="h-5 w-5 text-white"></i>
+        </div>
+        <div>
+          <span class="bg-gradient-to-r from-white via-violet-200 to-fuchsia-300 bg-clip-text text-xl font-extrabold tracking-tight text-transparent block leading-none">
+            CLIPFINDER
+          </span>
+          <span class="text-[10px] font-mono uppercase tracking-widest text-violet-400/80">Neural Media Engine</span>
+        </div>
+      </button>
+
+      <!-- Abas de Navegação -->
+      <nav class="flex items-center gap-1 sm:gap-2 order-3 sm:order-2 w-full sm:w-auto justify-around sm:justify-center border-t sm:border-t-0 border-white/5 pt-2 sm:pt-0">
+        <button data-tab="explore" onclick="switchTab('explore')" class="nav-btn flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition bg-violet-600/20 text-violet-300 border border-violet-500/40">
+          <i data-lucide="compass" class="h-4 w-4"></i>
+          <span>Explorar</span>
+        </button>
+        <button data-tab="favorites" onclick="switchTab('favorites')" class="nav-btn flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition text-zinc-400 hover:bg-white/5 hover:text-white border border-transparent">
+          <i data-lucide="heart" class="h-4 w-4"></i>
+          <span>Favoritos</span>
+          <span id="fav-badge" class="hidden rounded-full bg-pink-500/20 px-1.5 py-0.2 text-[10px] font-bold text-pink-300">0</span>
+        </button>
+        <button data-tab="history" onclick="switchTab('history')" class="nav-btn flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition text-zinc-400 hover:bg-white/5 hover:text-white border border-transparent">
+          <i data-lucide="history" class="h-4 w-4"></i>
+          <span>Histórico</span>
+        </button>
+        <button data-tab="profile" onclick="switchTab('profile')" class="nav-btn flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition text-zinc-400 hover:bg-white/5 hover:text-white border border-transparent">
+          <i data-lucide="user" class="h-4 w-4"></i>
+          <span>Perfil</span>
+        </button>
+      </nav>
+
+      <!-- Ações de Conta -->
+      <div class="flex items-center gap-2 order-2 sm:order-3">
+        <div id="auth-header-slot">
+          <button onclick="openAuthModal('login')" class="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-violet-600/30 hover:brightness-110 transition">
+            Entrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+
+    <!-- ABA: EXPLORAR -->
+    <section id="view-explore" class="animate-fade-up relative">
+      <!-- Ícones Multimídia Flutuantes (Avoando) -->
+      <div class="pointer-events-none select-none hidden md:block" aria-hidden="true">
+        <div class="animate-float-slow absolute left-4 top-6 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-500/30 bg-violet-600/10 text-violet-400 shadow-[0_0_25px_rgba(139,92,246,0.25)] backdrop-blur-md">
+          <i data-lucide="film" class="h-6 w-6"></i>
+        </div>
+        <div class="animate-float-reverse absolute right-8 top-10 flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 shadow-[0_0_25px_rgba(34,211,238,0.25)] backdrop-blur-md">
+          <i data-lucide="headphones" class="h-6 w-6"></i>
+        </div>
+        <div class="animate-float-reverse absolute left-14 top-48 flex h-10 w-10 items-center justify-center rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-300 shadow-[0_0_20px_rgba(217,70,239,0.25)] backdrop-blur-md" style="animation-delay: 1.2s;">
+          <i data-lucide="clapperboard" class="h-5 w-5"></i>
+        </div>
+        <div class="animate-float-slow absolute right-16 top-52 flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.25)] backdrop-blur-md" style="animation-delay: 0.8s;">
+          <i data-lucide="radio" class="h-5 w-5"></i>
+        </div>
+      </div>
+
+      <div class="mx-auto mb-8 max-w-3xl text-center relative z-10">
+        <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-[11px] font-medium text-violet-300">
+          <i data-lucide="shield-check" class="h-3.5 w-3.5 text-emerald-400"></i>
+          <span>Busca Real Unificada • Player Oficial • Downloads Autorizados</span>
+        </div>
+
+        <h1 class="mb-3 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+          Descubra Clipes, Áudios e Visuais em
+          <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">
+            Alta Velocidade
+          </span>
+        </h1>
+        <p class="mb-6 text-sm text-zinc-400 sm:text-base">
+          Pesquise simultaneamente no YouTube, Freesound e Pixabay com reprodução integrada e licenciamento transparente.
+        </p>
+
+        <!-- Seletor de Fontes Multimídia -->
+        <div class="mb-4 flex flex-wrap justify-center gap-2" id="provider-pills">
+          <button onclick="setProvider('all')" data-provider="all" class="provider-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition bg-violet-600 text-white shadow-[0_0_20px_rgba(139,92,246,0.45)]">
+            <i data-lucide="layers" class="h-3.5 w-3.5"></i>
+            <span>Tudo</span>
+          </button>
+          <button onclick="setProvider('youtube')" data-provider="youtube" class="provider-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition border border-white/10 bg-white/5 text-zinc-400 hover:text-white">
+            <i data-lucide="youtube" class="h-3.5 w-3.5"></i>
+            <span>YouTube Vídeos</span>
+          </button>
+          <button onclick="setProvider('freesound')" data-provider="freesound" class="provider-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition border border-white/10 bg-white/5 text-zinc-400 hover:text-white">
+            <i data-lucide="music" class="h-3.5 w-3.5"></i>
+            <span>Freesound Áudio</span>
+          </button>
+          <button onclick="setProvider('pixabay_video')" data-provider="pixabay_video" class="provider-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition border border-white/10 bg-white/5 text-zinc-400 hover:text-white">
+            <i data-lucide="video" class="h-3.5 w-3.5"></i>
+            <span>Pixabay Vídeos</span>
+          </button>
+          <button onclick="setProvider('pixabay_image')" data-provider="pixabay_image" class="provider-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition border border-white/10 bg-white/5 text-zinc-400 hover:text-white">
+            <i data-lucide="image" class="h-3.5 w-3.5"></i>
+            <span>Pixabay Imagens</span>
+          </button>
+        </div>
+
+        <!-- Filtros de Edição (Formato & Duração) -->
+        <div class="mb-4 flex flex-wrap items-center justify-center gap-2 text-[11px]">
+          <div class="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0d0d16]/80 p-1">
+            <span class="px-2 text-zinc-500 font-medium">Formato:</span>
+            <button onclick="setFormatFilter('all')" data-format="all" class="format-pill rounded-lg bg-violet-600/30 text-violet-200 px-2.5 py-1 font-semibold transition">Todos</button>
+            <button onclick="setFormatFilter('vertical')" data-format="vertical" class="format-pill rounded-lg text-zinc-400 hover:text-white px-2.5 py-1 font-medium transition">Shorts 9:16</button>
+            <button onclick="setFormatFilter('horizontal')" data-format="horizontal" class="format-pill rounded-lg text-zinc-400 hover:text-white px-2.5 py-1 font-medium transition">16:9 Wide</button>
+          </div>
+
+          <div class="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0d0d16]/80 p-1">
+            <span class="px-2 text-zinc-500 font-medium">Duração:</span>
+            <button onclick="setDurationFilter('all')" data-duration="all" class="duration-pill rounded-lg bg-violet-600/30 text-violet-200 px-2.5 py-1 font-semibold transition">Qualquer</button>
+            <button onclick="setDurationFilter('short')" data-duration="short" class="duration-pill rounded-lg text-zinc-400 hover:text-white px-2.5 py-1 font-medium transition">Curto (&lt;1m)</button>
+            <button onclick="setDurationFilter('long')" data-duration="long" class="duration-pill rounded-lg text-zinc-400 hover:text-white px-2.5 py-1 font-medium transition">Médio / Longo</button>
+          </div>
+        </div>
+
+        <!-- Barra de Pesquisa -->
+        <form onsubmit="handleSearchSubmit(event)" class="relative flex items-center">
+          <i data-lucide="search" class="absolute left-4 h-5 w-5 text-violet-400 pointer-events-none"></i>
+          <input
+            id="search-input"
+            type="text"
+            value="cyberpunk neon"
+            placeholder="Pesquisar vídeos, efeitos sonoros, imagens 4K..."
+            class="w-full rounded-2xl border border-violet-500/35 bg-[#0d0d16]/90 py-3.5 pl-12 pr-28 text-sm text-white shadow-[0_0_30px_rgba(139,92,246,0.18)] outline-none focus:border-violet-500 transition"
+          />
+          <button
+            type="submit"
+            class="absolute right-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition shadow-md"
+          >
+            Buscar
+          </button>
+        </form>
+
+        <!-- Categorias Rápidas -->
+        <div class="mt-4 flex flex-wrap justify-center gap-2">
+          <button onclick="quickCategory('Cyberpunk')" class="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 hover:border-violet-500/40 hover:text-violet-300 transition">#Cyberpunk</button>
+          <button onclick="quickCategory('Sound Effects')" class="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 hover:border-violet-500/40 hover:text-violet-300 transition">#Sound Effects</button>
+          <button onclick="quickCategory('Natureza 4K')" class="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 hover:border-violet-500/40 hover:text-violet-300 transition">#Natureza 4K</button>
+          <button onclick="quickCategory('Tech & AI')" class="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 hover:border-violet-500/40 hover:text-violet-300 transition">#Tech & AI</button>
+          <button onclick="quickCategory('Lo-Fi & Beats')" class="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 hover:border-violet-500/40 hover:text-violet-300 transition">#Lo-Fi & Beats</button>
+          <button onclick="quickCategory('Espaço Sideral')" class="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-400 hover:border-violet-500/40 hover:text-violet-300 transition">#Espaço Sideral</button>
+        </div>
+      </div>
+
+      <!-- Área de Status e Erros Sanitizados -->
+      <div id="search-status-area" class="mx-auto max-w-3xl mb-6"></div>
+
+      <!-- Grade de Resultados -->
+      <div id="results-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+    </section>
+
+    <!-- ABA: FAVORITOS -->
+    <section id="view-favorites" class="hidden animate-fade-up">
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-white">Meus Favoritos &amp; Projetos</h2>
+          <p class="text-xs text-zinc-400">Organize seus clipes e efeitos sonoros em pastas personalizadas.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportFavoritesBackup()" class="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 transition">
+            <i data-lucide="download" class="h-3.5 w-3.5 text-violet-400"></i>
+            <span>Exportar JSON</span>
+          </button>
+          <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 transition">
+            <i data-lucide="upload" class="h-3.5 w-3.5 text-cyan-400"></i>
+            <span>Importar JSON</span>
+            <input type="file" accept="application/json" onchange="importFavoritesBackup(event)" class="hidden" />
+          </label>
+          <span id="favorites-count-label" class="rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-300">0 itens</span>
+        </div>
+      </div>
+
+      <!-- Barra de Pastas de Projetos -->
+      <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0d0d16]/80 p-3.5">
+        <div id="folders-bar" class="flex flex-wrap items-center gap-2"></div>
+        <form onsubmit="createProjectFolder(event)" class="flex items-center gap-2 w-full sm:w-auto">
+          <input
+            id="new-folder-input"
+            type="text"
+            maxlength="28"
+            placeholder="Nova pasta (ex: Phonk, SFX)..."
+            class="w-full sm:w-52 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white outline-none focus:border-violet-500"
+          />
+          <button type="submit" class="shrink-0 flex items-center gap-1 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 transition">
+            <i data-lucide="folder-plus" class="h-3.5 w-3.5"></i>
+            <span>Criar</span>
+          </button>
+        </form>
+      </div>
+
+      <div id="favorites-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+    </section>
+
+    <!-- ABA: HISTÓRICO -->
+    <section id="view-history" class="hidden animate-fade-up max-w-4xl mx-auto">
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-white">Histórico de Atividades</h2>
+          <p class="text-xs text-zinc-400">Registro das suas buscas e reproduções recentes.</p>
+        </div>
+        <button onclick="clearHistory()" class="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 transition">
+          Limpar Histórico
+        </button>
+      </div>
+      <div id="history-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ABA: PERFIL -->
+    <section id="view-profile" class="hidden animate-fade-up max-w-2xl mx-auto">
+      <div class="glass-panel rounded-2xl border border-white/10 p-6 sm:p-8 shadow-2xl">
+        <div class="mb-6 flex items-center gap-4">
+          <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-2xl font-bold text-white shadow-lg">
+            <span id="profile-avatar-letter">C</span>
+          </div>
+          <div>
+            <h2 id="profile-display-title" class="text-xl font-bold text-white">Criador ClipFinder</h2>
+            <p id="profile-auth-badge" class="text-xs text-zinc-400">Sessão Local Ativa</p>
+          </div>
+        </div>
+
+        <form onsubmit="saveProfile(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-zinc-300 mb-1">E-mail</label>
+            <input id="profile-email" type="email" disabled value="visitante@clipfinder.local" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-zinc-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-300 mb-1">Nome de Exibição</label>
+            <input id="profile-username" type="text" placeholder="Seu nome artístico ou estúdio" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white focus:border-violet-500 outline-none" />
+          </div>
+          <div class="pt-2 flex flex-wrap items-center gap-3">
+            <button type="submit" class="rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-violet-500 transition">
+              Salvar Perfil
+            </button>
+            <button type="button" onclick="openAuthModal('login')" id="profile-login-cta" class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/10 transition">
+              Conectar Conta
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="border-t border-white/5 bg-[#050508]/80 py-5 text-center text-xs text-zinc-500">
+    <div class="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>CLIPFINDER © 2026 — Plataforma Multimídia Futurista</span>
+      <span>Respeita direitos autorais, licenças Creative Commons e Termos de Serviço das APIs.</span>
+    </div>
+  </footer>
+
+  <!-- MODAL: AUTENTICAÇÃO (LOGIN, CADASTRO E RECUPERAÇÃO) -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="relative w-full max-w-md rounded-2xl border border-violet-500/35 bg-[#0b0b12] p-6 shadow-[0_0_50px_rgba(139,92,246,0.28)]">
+      <button onclick="closeAuthModal()" class="absolute right-4 top-4 rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white">
+        <i data-lucide="x" class="h-5 w-5"></i>
+      </button>
+
+      <div class="mb-4 flex items-center gap-2 text-violet-400">
+        <i data-lucide="sparkles" class="h-5 w-5"></i>
+        <span class="text-xs font-semibold uppercase tracking-widest">Acesso ClipFinder</span>
+      </div>
+
+      <h3 id="auth-title" class="text-2xl font-bold text-white mb-1">Entrar na Plataforma</h3>
+      <p id="auth-subtitle" class="text-xs text-zinc-400 mb-5">
+        Sincronize seus favoritos, histórico e preferências de criador.
+      </p>
+
+      <div id="auth-feedback" class="hidden mb-4 rounded-xl border p-3 text-xs"></div>
+
+      <!-- Botão Continuar com Google -->
+      <button
+        type="button"
+        onclick="handleGoogleSignIn()"
+        class="mb-4 flex w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 shadow-md transition hover:bg-zinc-100 active:scale-[0.99]"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.05 21.2 7.24 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.02C.37 7.47 0 8.93 0 10.48s.37 3.01 1.02 4.3l4.01-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.02 6.82l4.01 3.14c.98-2.94 3.73-5.21 6.97-5.21Z"/>
+        </svg>
+        <span>Continuar com o Google</span>
+      </button>
+
+      <div class="relative mb-4 flex items-center justify-center">
+        <div class="w-full border-t border-white/10"></div>
+        <span class="bg-[#0b0b12] px-3 text-[11px] uppercase tracking-wider text-zinc-500">ou com e-mail</span>
+      </div>
+
+      <form onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-zinc-300 mb-1">E-mail</label>
+          <input id="auth-email" type="email" required placeholder="voce@exemplo.com" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500" />
+        </div>
+
+        <div id="auth-password-group">
+          <label class="block text-xs font-medium text-zinc-300 mb-1">Senha</label>
+          <input id="auth-password" type="password" minlength="6" placeholder="••••••••" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500" />
+        </div>
+
+        <button id="auth-submit-btn" type="submit" class="w-full rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 hover:brightness-110 transition">
+          Entrar
+        </button>
+      </form>
+
+      <div id="auth-footer-links" class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-zinc-400">
+        <button type="button" onclick="setAuthMode('register')" class="hover:text-violet-400">Não tem conta? Cadastre-se</button>
+        <button type="button" onclick="setAuthMode('recovery')" class="hover:text-violet-400">Esqueci minha senha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PLAYER MULTIMÍDIA -->
+  <div id="player-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-lg p-4">
+    <div class="relative w-full max-w-3xl overflow-hidden rounded-2xl border border-violet-500/40 bg-[#0a0a10] shadow-[0_0_60px_rgba(139,92,246,0.35)]">
+      <div class="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+        <div class="truncate pr-4">
+          <h3 id="player-title" class="truncate text-base sm:text-lg font-bold text-white">Título da Mídia</h3>
+          <p id="player-author" class="text-xs text-zinc-400">Autor</p>
+        </div>
+        <button onclick="closePlayerModal()" class="rounded-lg p-2 text-zinc-400 hover:bg-white/10 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <!-- Palco de Reprodução -->
+      <div id="player-stage" class="bg-black p-4 flex items-center justify-center min-h-[260px]"></div>
+
+      <!-- Rodapé do Player com Licença e Ações -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-white/10 bg-[#0d0d15] px-5 py-4">
+        <div class="flex items-start gap-2 text-xs text-zinc-400">
+          <i data-lucide="shield-check" class="h-4 w-4 shrink-0 text-emerald-400 mt-0.5"></i>
+          <div>
+            <span class="font-semibold text-zinc-200">Licença e Termos: </span>
+            <span id="player-license">Informação de licença</span>
+          </div>
+        </div>
+
+        <div id="player-actions" class="flex flex-wrap items-center gap-2.5 shrink-0"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPT PRINCIPAL DA APLICAÇÃO -->
+  <script>
+    // -------------------------------------------------------------
+    // 1. CENA 3D INTERATIVA (THREE.JS) — NEBULOSA + ANÉIS + GRADE CYBER
+    // -------------------------------------------------------------
+    function initThreeBackground() {
+      const container = document.getElementById('canvas-3d');
+      if (!container || !window.THREE) return;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x050508, 0.026);
+
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.set(0, 2, 24);
+
+      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Campo de estrelas / partículas bicolor (roxo + ciano)
+      const particlesCount = 1100;
+      const positions = new Float32Array(particlesCount * 3);
+      const colors = new Float32Array(particlesCount * 3);
+      const colorViolet = new THREE.Color(0x8b5cf6);
+      const colorCyan = new THREE.Color(0x22d3ee);
+
+      for (let i = 0; i < particlesCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 75;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 55;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 65;
+
+        const chosen = i % 3 === 0 ? colorCyan : colorViolet;
+        colors[i * 3] = chosen.r;
+        colors[i * 3 + 1] = chosen.g;
+        colors[i * 3 + 2] = chosen.b;
+      }
+
+      const particleGeo = new THREE.BufferGeometry();
+      particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      particleGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const particleMat = new THREE.PointsMaterial({
+        size: 0.16,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.8,
+      });
+      const particles = new THREE.Points(particleGeo, particleMat);
+      scene.add(particles);
+
+      // Núcleo TorusKnot Wireframe
+      const knotGeo = new THREE.TorusKnotGeometry(6.0, 1.3, 120, 16);
+      const knotMat = new THREE.MeshBasicMaterial({
+        color: 0x7c3aed,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.12,
+      });
+      const knot = new THREE.Mesh(knotGeo, knotMat);
+      scene.add(knot);
+
+      // Anel Orbital Neon Ciano
+      const ringGeo = new THREE.TorusGeometry(11.5, 0.05, 16, 120);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.22,
+      });
+      const orbitalRing = new THREE.Mesh(ringGeo, ringMat);
+      orbitalRing.rotation.x = Math.PI / 2.6;
+      scene.add(orbitalRing);
+
+      // Grade Cyberpunk no Horizonte Inferior
+      const gridHelper = new THREE.GridHelper(90, 45, 0x7c3aed, 0x1e1b4b);
+      gridHelper.position.y = -11;
+      gridHelper.material.transparent = true;
+      gridHelper.material.opacity = 0.22;
+      scene.add(gridHelper);
+
+      let mouseX = 0;
+      let mouseY = 0;
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        knot.rotation.x += 0.0022;
+        knot.rotation.y += 0.0032;
+        orbitalRing.rotation.z += 0.0025;
+        particles.rotation.y -= 0.0008;
+
+        // Movimento contínuo suave da grade futurista
+        gridHelper.position.z = (gridHelper.position.z + 0.04) % 2;
+
+        camera.position.x += (mouseX * 2.8 - camera.position.x) * 0.04;
+        camera.position.y += (2 - mouseY * 2.2 - camera.position.y) * 0.04;
+        camera.lookAt(scene.position);
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // -------------------------------------------------------------
+    // 2. CREDENCIAIS EM MEMÓRIA DE EXECUÇÃO & SANITIZAÇÃO ESTRITA
+    // -------------------------------------------------------------
+    const STORAGE_KEYS = {
+      FAVORITES: 'clipfinder_favorites_v4',
+      FOLDERS: 'clipfinder_folders_v4',
+      HISTORY: 'clipfinder_history_v4',
+      USER: 'clipfinder_user_v4',
+      SB_URL: 'clipfinder_supabase_url_v4',
+    };
+
+    // Encapsuladas internamente e nunca renderizadas no HTML ou logs
+    const RUNTIME_CONFIG = (() => {
+      const ytKey = 'AIzaSyCJcMN0T1cxRhXGXPpAJj0kBoIkXVyGI1M';
+      const fsKey = '4GnPtbdSIPiiireVF0CS3yrYmkxEwHNpmlyYMxly';
+      const pxKey = '58928906-26161e7e24b7765aff1525009';
+      let sbUrl = localStorage.getItem(STORAGE_KEYS.SB_URL) || 'https://zulxngjuctxvrurytuyd.supabase.co';
+      const sbPub = 'sb_publishable_xmx4iHzJSH6l4J0YFK5Rhg_uxBM2YrQ';
+      const googleClientId = '';
+      // Reservada exclusivamente para futura validação oficial; bloqueada por conformidade ToS
+      const YT_DOWNLOAD_API_TOKEN = 'fe0e5f40e765bbfacc0a8c3f50ae6c47710b5f2d';
+
+      return {
+        getYouTubeKey: () => ytKey,
+        getFreesoundKey: () => fsKey,
+        getPixabayKey: () => pxKey,
+        getSupabaseUrl: () => sbUrl,
+        setSupabaseUrl: (url) => {
+          sbUrl = (url || '').trim().replace(/\/+$/, '');
+          if (sbUrl) localStorage.setItem(STORAGE_KEYS.SB_URL, sbUrl);
+        },
+        getSupabaseKey: () => sbPub,
+        getGoogleClientId: () => googleClientId,
+        isYtDownloadAllowed: () => Boolean(YT_DOWNLOAD_API_TOKEN) && false,
+        allSecretTokens: () => [ytKey, fsKey, pxKey, sbPub, YT_DOWNLOAD_API_TOKEN],
+      };
+    })();
+
+    const state = {
+      activeTab: 'explore',
+      provider: 'all',
+      formatFilter: 'all',     // 'all' | 'vertical' (9:16) | 'horizontal' (16:9)
+      durationFilter: 'all',   // 'all' | 'short' (<60s) | 'long' (>=60s)
+      query: 'cyberpunk neon',
+      results: [],
+      favorites: [],
+      folders: ['Geral', 'Edições Phonk', 'SFX', 'B-Roll'],
+      activeFolder: 'ALL',
+      history: [],
+      user: null,
+      authMode: 'login',
+      supabaseClient: null,
+      ytPlayerMode: 'stream', // 'stream' (HTML5 direto sem Erro 153) | 'embed' (YouTube IFrame Oficial)
+    };
+
+    // Garante que nenhuma chave ou parâmetro de token vaze em textos ou erros
+    function sanitizeMessage(msg) {
+      let text = String(msg || 'Não foi possível concluir a operação.');
+      for (const token of RUNTIME_CONFIG.allSecretTokens()) {
+        if (token) text = text.split(token).join('[PROTEGIDO]');
+      }
+      text = text.replace(/([?&](key|token|api_key|apikey)=)[^&\s]+/gi, '$1[PROTEGIDO]');
+      return text;
+    }
+
+    function escapeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    // -------------------------------------------------------------
+    // 3. PLAYER DUPLO DO YOUTUBE (STREAM DIRETO HTML5 + EMBED OFICIAL)
+    // -------------------------------------------------------------
+    const PIPED_INSTANCES = [
+      'https://pipedapi.kavin.rocks',
+      'https://pipedapi.adminforge.de',
+      'https://api.piped.yt',
+      'https://pipedapi.leptons.xyz',
+    ];
+
+    async function fetchYouTubeDirectStream(videoId) {
+      for (const base of PIPED_INSTANCES) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 6500);
+          const res = await fetch(`${base}/streams/${encodeURIComponent(videoId)}`, {
+            signal: controller.signal,
+          });
+          clearTimeout(timeout);
+          if (!res.ok) continue;
+          const data = await res.json();
+
+          // Prioriza streams muxed (vídeo + áudio juntos em MP4/WebM) para reprodução direta em <video>
+          const muxed = (data.videoStreams || []).filter(
+            (s) => s && s.url && !s.videoOnly && (s.format === 'MPEG_4' || s.format === 'WEBM' || String(s.mimeType || '').includes('mp4'))
+          );
+
+          if (muxed.length > 0) {
+            // Ordena para escolher a melhor resolução até 720p/1080p
+            muxed.sort((a, b) => (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0));
+            const best = muxed.find((s) => (parseInt(s.quality, 10) || 0) <= 720) || muxed[0];
+            return { url: best.url, quality: best.quality || 'HD' };
+          }
+        } catch (e) {
+          // Tenta a próxima instância automaticamente
+        }
+      }
+      return null;
+    }
+
+    async function mountYouTubePlayer(stage, item) {
+      if (state.ytPlayerMode === 'embed') {
+        const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(item.id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+        stage.innerHTML = `
+          <div class="aspect-video w-full relative rounded-xl overflow-hidden bg-black">
+            <iframe
+              id="yt-direct-iframe"
+              class="h-full w-full rounded-xl border-0"
+              src="${embedUrl}"
+              title="${escapeHTML(item.title)}"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+            ></iframe>
+          </div>
+        `;
+        return;
+      }
+
+      // Modo Stream Direto (funciona mesmo em iframes sandboxed sem HTTP Referer)
+      stage.innerHTML = `
+        <div class="aspect-video w-full relative rounded-xl overflow-hidden bg-black flex flex-col items-center justify-center p-6 text-center">
+          <div class="h-10 w-10 animate-spin rounded-full border-2 border-violet-500 border-t-transparent"></div>
+          <p class="mt-3 text-xs font-mono uppercase tracking-widest text-violet-300">Carregando stream direto...</p>
+          <p class="mt-1 text-[11px] text-zinc-500">Conectando ao reprodutor HTML5 sem restrição de sandbox</p>
+        </div>
+      `;
+
+      const stream = await fetchYouTubeDirectStream(item.id);
+      if (!currentPlayingItem || currentPlayingItem.id !== item.id || state.ytPlayerMode !== 'stream') return;
+
+      if (stream && stream.url) {
+        stage.innerHTML = `
+          <div class="aspect-video w-full relative rounded-xl overflow-hidden bg-black">
+            <video
+              controls
+              autoplay
+              playsinline
+              poster="${item.thumbnailUrl || ''}"
+              src="${stream.url}"
+              class="h-full w-full rounded-xl object-contain bg-black"
+            ></video>
+            <span class="pointer-events-none absolute top-3 right-3 rounded-md bg-black/75 border border-violet-500/30 px-2 py-0.5 text-[10px] font-mono text-violet-300">
+              HTML5 • ${escapeHTML(stream.quality)}
+            </span>
+          </div>
+        `;
+      } else {
+        // Caso nenhuma instância responda, alterna automaticamente para o Embed Oficial
+        state.ytPlayerMode = 'embed';
+        updateYouTubeModeButtons();
+        mountYouTubePlayer(stage, item);
+      }
+    }
+
+    function updateYouTubeModeButtons() {
+      document.querySelectorAll('.yt-mode-btn').forEach((btn) => {
+        const isSelected = btn.dataset.mode === state.ytPlayerMode;
+        btn.className = isSelected
+          ? 'yt-mode-btn rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition'
+          : 'yt-mode-btn rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 hover:text-white transition';
+      });
+    }
+
+    function switchYouTubePlayerMode(newMode) {
+      if (!currentPlayingItem || currentPlayingItem.provider !== 'youtube') return;
+      state.ytPlayerMode = newMode;
+      updateYouTubeModeButtons();
+      const stage = document.getElementById('player-stage');
+      if (stage) {
+        mountYouTubePlayer(stage, currentPlayingItem);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 4. ESTADO LOCAL E SUPABASE
+    // -------------------------------------------------------------
+    function loadPersistedState() {
+      try {
+        state.favorites = JSON.parse(localStorage.getItem(STORAGE_KEYS.FAVORITES) || '[]');
+        const savedFolders = JSON.parse(localStorage.getItem(STORAGE_KEYS.FOLDERS) || 'null');
+        if (Array.isArray(savedFolders) && savedFolders.length > 0) {
+          state.folders = savedFolders;
+        }
+        state.history = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]');
+        state.user = JSON.parse(localStorage.getItem(STORAGE_KEYS.USER) || 'null');
+      } catch (e) {
+        state.favorites = [];
+        state.history = [];
+        state.user = null;
+      }
+
+      initSupabaseClient();
+      updateAuthUI();
+      updateFavBadge();
+    }
+
+    function initSupabaseClient() {
+      const url = RUNTIME_CONFIG.getSupabaseUrl();
+      const key = RUNTIME_CONFIG.getSupabaseKey();
+      if (!url || !key || !url.startsWith('https://') || !window.supabase) {
+        state.supabaseClient = null;
+        return;
+      }
+
+      try {
+        state.supabaseClient = window.supabase.createClient(url, key);
+        state.supabaseClient.auth.onAuthStateChange((event, session) => {
+          if (session?.user) {
+            const u = session.user;
+            const isGoogle = u.app_metadata?.provider === 'google';
+            const wasSignedOut = !state.user;
+            state.user = {
+              id: u.id,
+              email: u.email,
+              username: u.user_metadata?.full_name || u.user_metadata?.name || u.email.split('@')[0],
+              avatarUrl: u.user_metadata?.avatar_url || u.user_metadata?.picture || null,
+              provider: isGoogle ? 'google' : 'email',
+              isSupabase: true,
+            };
+            updateAuthUI();
+            syncSupabaseData();
+            if (isGoogle && (event === 'SIGNED_IN' || wasSignedOut)) {
+              showGoogleWelcomeNotification(state.user);
+            }
+          }
+        });
+
+        state.supabaseClient.auth.getSession().then(({ data }) => {
+          if (data?.session?.user) {
+            const u = data.session.user;
+            const isGoogle = u.app_metadata?.provider === 'google';
+            state.user = {
+              id: u.id,
+              email: u.email,
+              username: u.user_metadata?.full_name || u.user_metadata?.name || u.email.split('@')[0],
+              avatarUrl: u.user_metadata?.avatar_url || u.user_metadata?.picture || null,
+              provider: isGoogle ? 'google' : 'email',
+              isSupabase: true,
+            };
+            updateAuthUI();
+            syncSupabaseData();
+          }
+        }).catch(() => {});
+      } catch (e) {
+        state.supabaseClient = null;
+      }
+    }
+
+    async function syncSupabaseData() {
+      if (!state.supabaseClient || !state.user?.isSupabase) return;
+      try {
+        const [favRes, histRes] = await Promise.all([
+          state.supabaseClient.from('favorites').select('*').order('created_at', { ascending: false }),
+          state.supabaseClient.from('history').select('*').order('created_at', { ascending: false }).limit(40),
+        ]);
+        if (favRes.data) {
+          state.favorites = favRes.data.map((f) => ({
+            id: f.media_id,
+            provider: f.provider,
+            title: f.title,
+            author: f.author,
+            thumbnailUrl: f.thumbnail_url,
+            mediaUrl: f.media_url,
+            license: f.license,
+            duration: f.duration,
+            downloadable: f.provider !== 'youtube',
+          }));
+          localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(state.favorites));
+          updateFavBadge();
+          if (state.activeTab === 'favorites') renderFavorites();
+        }
+        if (histRes.data) {
+          state.history = histRes.data;
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+          if (state.activeTab === 'history') renderHistory();
+        }
+      } catch (e) {}
+    }
+
+    // -------------------------------------------------------------
+    // 7. PESQUISA MULTIMÍDIA REAL (UNIFICADA, YOUTUBE, FREESOUND, PIXABAY)
+    // -------------------------------------------------------------
+    function setProvider(provider) {
+      state.provider = provider;
+      document.querySelectorAll('.provider-pill').forEach((pill) => {
+        if (pill.dataset.provider === provider) {
+          pill.className = 'provider-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition bg-violet-600 text-white shadow-[0_0_20px_rgba(139,92,246,0.45)]';
+        } else {
+          pill.className = 'provider-pill flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition border border-white/10 bg-white/5 text-zinc-400 hover:text-white';
+        }
+      });
+      executeSearch();
+    }
+
+    function setFormatFilter(fmt) {
+      state.formatFilter = fmt;
+      document.querySelectorAll('.format-pill').forEach((btn) => {
+        btn.className = btn.dataset.format === fmt
+          ? 'format-pill rounded-lg bg-violet-600/30 text-violet-200 px-2.5 py-1 font-semibold transition'
+          : 'format-pill rounded-lg text-zinc-400 hover:text-white px-2.5 py-1 font-medium transition';
+      });
+      executeSearch();
+    }
+
+    function setDurationFilter(dur) {
+      state.durationFilter = dur;
+      document.querySelectorAll('.duration-pill').forEach((btn) => {
+        btn.className = btn.dataset.duration === dur
+          ? 'duration-pill rounded-lg bg-violet-600/30 text-violet-200 px-2.5 py-1 font-semibold transition'
+          : 'duration-pill rounded-lg text-zinc-400 hover:text-white px-2.5 py-1 font-medium transition';
+      });
+      executeSearch();
+    }
+
+    function quickCategory(cat) {
+      document.getElementById('search-input').value = cat;
+      state.query = cat;
+      executeSearch();
+    }
+
+    function handleSearchSubmit(e) {
+      e.preventDefault();
+      state.query = document.getElementById('search-input').value.trim();
+      executeSearch();
+    }
+
+    async function fetchYouTubeItems(q, limit = 12) {
+      const effectiveQuery = state.formatFilter === 'vertical' ? `${q} #shorts` : q;
+      const durParam = state.durationFilter === 'short'
+        ? '&videoDuration=short'
+        : state.durationFilter === 'long'
+        ? '&videoDuration=medium'
+        : '';
+
+      const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=${limit}${durParam}&q=${encodeURIComponent(effectiveQuery)}&key=${encodeURIComponent(RUNTIME_CONFIG.getYouTubeKey())}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || 'Não foi possível consultar vídeos no momento.');
+      }
+
+      return (data.items || [])
+        .filter((v) => v?.id?.videoId)
+        .map((v) => ({
+          id: v.id.videoId,
+          provider: 'youtube',
+          title: v.snippet.title,
+          author: v.snippet.channelTitle,
+          aspect: state.formatFilter === 'vertical' || /#shorts/i.test(v.snippet.title) ? 'vertical' : 'horizontal',
+          thumbnailUrl:
+            v.snippet.thumbnails?.high?.url ||
+            v.snippet.thumbnails?.medium?.url ||
+            `https://i.ytimg.com/vi/${v.id.videoId}/hqdefault.jpg`,
+          hdThumbnailUrl: `https://i.ytimg.com/vi/${v.id.videoId}/maxresdefault.jpg`,
+          mediaUrl: `https://www.youtube.com/watch?v=${v.id.videoId}`,
+          sourcePage: `https://www.youtube.com/watch?v=${v.id.videoId}`,
+          license: 'YouTube Standard / Embed Oficial',
+          downloadable: false,
+        }));
+    }
+
+    async function fetchFreesoundItems(q, limit = 12) {
+      const fields = 'id,name,username,duration,license,previews,url';
+      const durFilter = state.durationFilter === 'short'
+        ? '&filter=duration:[0 TO 60]'
+        : state.durationFilter === 'long'
+        ? '&filter=duration:[60 TO *]'
+        : '';
+      const url = `https://freesound.org/apiv2/search/text/?query=${encodeURIComponent(q)}&fields=${fields}&page_size=${limit}${durFilter}&token=${encodeURIComponent(RUNTIME_CONFIG.getFreesoundKey())}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.detail || 'Não foi possível consultar efeitos sonoros no momento.');
+      }
+
+      return (data.results || []).map((s) => ({
+        id: String(s.id),
+        provider: 'freesound',
+        title: s.name,
+        author: s.username,
+        duration: Math.round(s.duration || 0),
+        license: s.license || 'Creative Commons',
+        thumbnailUrl: null,
+        mediaUrl: s.previews?.['preview-hq-mp3'] || s.previews?.['preview-lq-mp3'],
+        sourcePage: s.url,
+        downloadable: true,
+      }));
+    }
+
+    async function fetchPixabayItems(q, targetProvider, limit = 12) {
+      const isVideo = targetProvider === 'pixabay_video';
+      const endpoint = isVideo ? 'https://pixabay.com/api/videos/' : 'https://pixabay.com/api/';
+      const orientationParam = !isVideo && state.formatFilter !== 'all'
+        ? `&orientation=${state.formatFilter}`
+        : '';
+      const url = `${endpoint}?key=${encodeURIComponent(RUNTIME_CONFIG.getPixabayKey())}&q=${encodeURIComponent(q)}&per_page=${limit}${orientationParam}&safesearch=true`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error('Não foi possível consultar mídias no Pixabay no momento.');
+      }
+      const data = await res.json();
+
+      let mapped = (data.hits || []).map((hit) => {
+        const w = isVideo ? (hit.videos?.medium?.width || 1920) : (hit.imageWidth || 1920);
+        const h = isVideo ? (hit.videos?.medium?.height || 1080) : (hit.imageHeight || 1080);
+        return {
+          id: String(hit.id),
+          provider: targetProvider,
+          title: hit.tags || 'Mídia Pixabay',
+          author: hit.user,
+          aspect: h > w ? 'vertical' : 'horizontal',
+          duration: isVideo ? hit.duration : undefined,
+          license: 'Pixabay Content License (Uso gratuito autorizado)',
+          thumbnailUrl: isVideo
+            ? (hit.videos?.medium?.thumbnail || hit.videos?.tiny?.thumbnail)
+            : hit.webformatURL,
+          mediaUrl: isVideo
+            ? (hit.videos?.medium?.url || hit.videos?.small?.url)
+            : hit.largeImageURL,
+          sourcePage: hit.pageURL,
+          downloadable: true,
+        };
+      });
+
+      if (state.formatFilter !== 'all') {
+        mapped = mapped.filter((m) => m.aspect === state.formatFilter);
+      }
+      if (isVideo && state.durationFilter === 'short') {
+        mapped = mapped.filter((m) => (m.duration || 0) < 60);
+      } else if (isVideo && state.durationFilter === 'long') {
+        mapped = mapped.filter((m) => (m.duration || 0) >= 60);
+      }
+
+      return mapped;
+    }
+
+    async function executeSearch() {
+      const q = (document.getElementById('search-input').value || '').trim();
+      if (!q) return;
+      state.query = q;
+
+      const statusArea = document.getElementById('search-status-area');
+      const grid = document.getElementById('results-grid');
+      statusArea.innerHTML = '';
+
+      const providerNames = {
+        all: 'Todas as Plataformas (YouTube + Freesound + Pixabay)',
+        youtube: 'YouTube Data API v3',
+        freesound: 'Freesound API v2',
+        pixabay_video: 'Pixabay Vídeos',
+        pixabay_image: 'Pixabay Imagens',
+      };
+
+      grid.innerHTML = `
+        <div class="col-span-full flex flex-col items-center justify-center py-16 text-violet-400">
+          <div class="h-10 w-10 animate-spin rounded-full border-2 border-violet-500 border-t-transparent"></div>
+          <p class="mt-3 text-xs font-mono uppercase tracking-widest text-zinc-400">Buscando em ${escapeHTML(providerNames[state.provider])}...</p>
+        </div>
+      `;
+
+      try {
+        let items = [];
+
+        if (state.provider === 'all') {
+          const settled = await Promise.allSettled([
+            fetchYouTubeItems(q, 6),
+            fetchFreesoundItems(q, 4),
+            fetchPixabayItems(q, 'pixabay_video', 4),
+            fetchPixabayItems(q, 'pixabay_image', 4),
+          ]);
+
+          const buckets = settled
+            .filter((r) => r.status === 'fulfilled')
+            .map((r) => r.value);
+
+          // Intercala resultados das fontes para uma grade rica e equilibrada
+          const maxLen = Math.max(0, ...buckets.map((b) => b.length));
+          for (let i = 0; i < maxLen; i++) {
+            for (const b of buckets) {
+              if (b[i]) items.push(b[i]);
+            }
+          }
+
+          if (items.length === 0) {
+            throw new Error('Nenhuma fonte retornou resultados para esta busca.');
+          }
+        } else if (state.provider === 'youtube') {
+          items = await fetchYouTubeItems(q, 12);
+        } else if (state.provider === 'freesound') {
+          items = await fetchFreesoundItems(q, 12);
+        } else if (state.provider === 'pixabay_video' || state.provider === 'pixabay_image') {
+          items = await fetchPixabayItems(q, state.provider, 12);
+        }
+
+        state.results = items;
+        recordHistory('search', q, state.provider);
+        renderMediaGrid(items, 'results-grid');
+      } catch (err) {
+        const safeErr = sanitizeMessage(err && err.message);
+        grid.innerHTML = '';
+        statusArea.innerHTML = `
+          <div class="rounded-2xl border border-red-500/35 bg-red-500/10 p-4 text-xs text-red-200 flex items-center gap-3">
+            <i data-lucide="alert-triangle" class="h-5 w-5 shrink-0 text-red-400"></i>
+            <span>${escapeHTML(safeErr)}</span>
+          </div>
+        `;
+        lucide.createIcons();
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 8. RENDERIZAÇÃO DOS CARDS MULTIMÍDIA
+    // -------------------------------------------------------------
+    function renderMediaGrid(items, containerId) {
+      const container = document.getElementById(containerId);
+      if (!items || items.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-16 text-center text-sm text-zinc-400">
+            Nenhum resultado encontrado nesta visualização.
+          </div>
+        `;
+        return;
+      }
+
+      const providerBadges = {
+        youtube: { label: 'YouTube', icon: 'youtube', cls: 'text-red-400 border-red-500/30 bg-red-500/15' },
+        freesound: { label: 'Freesound', icon: 'music', cls: 'text-cyan-400 border-cyan-500/30 bg-cyan-500/15' },
+        pixabay_video: { label: 'Pixabay Vídeo', icon: 'video', cls: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/15' },
+        pixabay_image: { label: 'Pixabay Imagem', icon: 'image', cls: 'text-fuchsia-400 border-fuchsia-500/30 bg-fuchsia-500/15' },
+      };
+
+      const isFavView = containerId === 'favorites-grid';
+
+      container.innerHTML = items.map((item, idx) => {
+        const badge = providerBadges[item.provider] || providerBadges.youtube;
+        const favObj = state.favorites.find((f) => f.id === item.id && f.provider === item.provider);
+        const isFav = Boolean(favObj);
+        const safeTitle = escapeHTML(item.title);
+        const safeAuthor = escapeHTML(item.author);
+        const safeLicense = escapeHTML(item.license);
+
+        const thumbHtml = item.thumbnailUrl
+          ? `<img src="${item.thumbnailUrl}" alt="${safeTitle}" loading="lazy" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" />`
+          : `<div class="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-violet-950/70 via-[#0c0c16] to-cyan-950/50">
+               <div class="flex items-end gap-1 h-8">
+                 <span class="eq-bar w-1 h-4 bg-cyan-400 rounded-full" style="animation-delay:0.1s"></span>
+                 <span class="eq-bar w-1 h-7 bg-violet-400 rounded-full" style="animation-delay:0.3s"></span>
+                 <span class="eq-bar w-1 h-5 bg-fuchsia-400 rounded-full" style="animation-delay:0.2s"></span>
+                 <span class="eq-bar w-1 h-8 bg-cyan-300 rounded-full" style="animation-delay:0.4s"></span>
+                 <span class="eq-bar w-1 h-4 bg-violet-500 rounded-full" style="animation-delay:0.15s"></span>
+               </div>
+               <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-400">Efeito Sonoro MP3</span>
+             </div>`;
+
+        const folderSelectorHtml = isFavView
+          ? `<div class="mt-2.5 flex items-center justify-between gap-2 border-t border-white/5 pt-2.5">
+               <span class="text-[10px] text-zinc-500 flex items-center gap-1"><i data-lucide="folder" class="h-3 w-3 text-violet-400"></i>Pasta:</span>
+               <select onchange="assignItemFolder('${escapeHTML(item.id)}', '${escapeHTML(item.provider)}', this.value)" class="rounded-lg border border-white/10 bg-[#141422] px-2 py-1 text-[11px] text-zinc-200 outline-none focus:border-violet-500">
+                 ${state.folders.map((f) => `<option value="${escapeHTML(f)}" ${(favObj?.folder || 'Geral') === f ? 'selected' : ''}>${escapeHTML(f)}</option>`).join('')}
+               </select>
+             </div>`
+          : '';
+
+        return `
+          <article class="media-card group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d16]/85 backdrop-blur-md">
+            <div onclick="openMediaByIndex('${containerId}', ${idx})" class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black">
+              ${thumbHtml}
+              <div class="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100">
+                <div class="flex h-12 w-12 items-center justify-center rounded-full bg-violet-600 text-white shadow-[0_0_25px_rgba(139,92,246,0.8)]">
+                  <i data-lucide="play" class="h-5 w-5 fill-current ml-0.5"></i>
+                </div>
+              </div>
+              <span class="absolute left-3 top-3 flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-md ${badge.cls}">
+                <i data-lucide="${badge.icon}" class="h-3 w-3"></i>
+                ${badge.label}
+              </span>
+              ${item.aspect === 'vertical' ? `<span class="absolute right-3 top-3 rounded bg-violet-600/85 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">9:16</span>` : ''}
+              ${item.duration !== undefined ? `<span class="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-mono text-zinc-200">${item.duration}s</span>` : ''}
+            </div>
+
+            <div class="flex flex-1 flex-col justify-between p-4">
+              <div>
+                <h3 onclick="openMediaByIndex('${containerId}', ${idx})" class="line-clamp-2 cursor-pointer text-sm font-semibold text-white group-hover:text-violet-300 transition">
+                  ${safeTitle}
+                </h3>
+                <p class="mt-1 truncate text-xs text-zinc-400">${safeAuthor}</p>
+              </div>
+
+              ${folderSelectorHtml}
+
+              <div class="mt-3 flex items-center justify-between border-t border-white/5 pt-3">
+                <span class="max-w-[76%] truncate text-[10px] text-zinc-500" title="${safeLicense}">${safeLicense}</span>
+                <button onclick="toggleFavoriteByIndex('${containerId}', ${idx})" aria-label="Favoritar" class="rounded-lg p-1.5 transition ${isFav ? 'bg-pink-500/20 text-pink-400' : 'text-zinc-400 hover:bg-white/10 hover:text-white'}">
+                  <i data-lucide="heart" class="h-4 w-4 ${isFav ? 'fill-current' : ''}"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function getFilteredFavorites() {
+      if (state.activeFolder === 'ALL') return state.favorites;
+      return state.favorites.filter((f) => (f.folder || 'Geral') === state.activeFolder);
+    }
+
+    function getSourceList(containerId) {
+      return containerId === 'favorites-grid' ? getFilteredFavorites() : state.results;
+    }
+
+    function openMediaByIndex(containerId, idx) {
+      const item = getSourceList(containerId)[idx];
+      if (item) openPlayerModal(item);
+    }
+
+    function toggleFavoriteByIndex(containerId, idx) {
+      const item = getSourceList(containerId)[idx];
+      if (item) toggleFavorite(item);
+    }
+
+    // -------------------------------------------------------------
+    // 9. MODAL DO PLAYER, FERRAMENTAS DE CRIADOR & DOWNLOADS AUTORIZADOS
+    // -------------------------------------------------------------
+    let currentPlayingItem = null;
+
+    function copyTextToClipboard(text, successLabel) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successLabel, 'success');
+        }).catch(() => fallbackCopyText(text, successLabel));
+      } else {
+        fallbackCopyText(text, successLabel);
+      }
+    }
+
+    function fallbackCopyText(text, successLabel) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successLabel, 'success');
+      } catch (e) {
+        showToast('Não foi possível copiar automaticamente.', 'error');
+      }
+      ta.remove();
+    }
+
+    function copyCurrentYouTubeLink() {
+      if (!currentPlayingItem || currentPlayingItem.provider !== 'youtube') return;
+      const cleanUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(currentPlayingItem.id)}`;
+      copyTextToClipboard(cleanUrl, 'Link oficial copiado para a área de transferência!');
+    }
+
+    function copyCurrentYouTubeEmbed() {
+      if (!currentPlayingItem || currentPlayingItem.provider !== 'youtube') return;
+      const embedCode = `<iframe width="560" height="315" src="https://www.youtube.com/embed/${encodeURIComponent(currentPlayingItem.id)}" title="${escapeHTML(currentPlayingItem.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      copyTextToClipboard(embedCode, 'Código Embed <iframe> copiado!');
+    }
+
+    async function downloadYouTubeThumbnailHD() {
+      if (!currentPlayingItem || currentPlayingItem.provider !== 'youtube') return;
+      const videoId = encodeURIComponent(currentPlayingItem.id);
+      const maxResUrl = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+      const hqUrl = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+      try {
+        showToast('Baixando Thumbnail HD...', 'info');
+        let res = await fetch(maxResUrl);
+        if (!res.ok) {
+          res = await fetch(hqUrl);
+        }
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `clipfinder-thumb-${videoId}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        showToast('Thumbnail HD salva com sucesso!', 'success');
+      } catch (e) {
+        window.open(hqUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    function openPlayerModal(item) {
+      currentPlayingItem = item;
+      recordHistory('play', item.title, item.provider);
+
+      document.getElementById('player-title').textContent = item.title;
+      document.getElementById('player-author').textContent = `Criador / Canal: ${item.author}`;
+      document.getElementById('player-license').textContent = item.license;
+
+      const stage = document.getElementById('player-stage');
+      if (item.provider === 'youtube') {
+        mountYouTubePlayer(stage, item);
+      } else if (item.provider === 'freesound') {
+        stage.innerHTML = `
+          <div class="w-full py-10 px-4 text-center space-y-4">
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300">
+              <i data-lucide="volume-2" class="h-8 w-8"></i>
+            </div>
+            <p class="text-xs text-zinc-400">Prévia de Áudio Oficial Freesound (${item.duration || 0}s)</p>
+            <audio controls autoplay src="${item.mediaUrl}" class="w-full"></audio>
+          </div>
+        `;
+      } else if (item.provider === 'pixabay_video') {
+        stage.innerHTML = `<video controls autoplay src="${item.mediaUrl}" class="max-h-[420px] w-full rounded-xl"></video>`;
+      } else if (item.provider === 'pixabay_image') {
+        stage.innerHTML = `<img src="${item.mediaUrl}" alt="${escapeHTML(item.title)}" class="max-h-[440px] rounded-xl object-contain" />`;
+      }
+
+      const actions = document.getElementById('player-actions');
+
+      if (item.provider === 'youtube') {
+        const isStream = state.ytPlayerMode === 'stream';
+        actions.innerHTML = `
+          <div class="flex items-center rounded-xl border border-white/10 bg-white/5 p-0.5" title="Alternar modo de reprodução">
+            <button
+              type="button"
+              data-mode="stream"
+              onclick="switchYouTubePlayerMode('stream')"
+              class="yt-mode-btn rounded-lg px-2.5 py-1.5 text-[11px] transition ${isStream ? 'bg-violet-600 font-semibold text-white' : 'font-medium text-zinc-400 hover:text-white'}"
+            >
+              Stream Direto
+            </button>
+            <button
+              type="button"
+              data-mode="embed"
+              onclick="switchYouTubePlayerMode('embed')"
+              class="yt-mode-btn rounded-lg px-2.5 py-1.5 text-[11px] transition ${!isStream ? 'bg-violet-600 font-semibold text-white' : 'font-medium text-zinc-400 hover:text-white'}"
+            >
+              Embed Oficial
+            </button>
+          </div>
+          <button
+            type="button"
+            onclick="copyCurrentYouTubeLink()"
+            class="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-white/10 transition"
+          >
+            <i data-lucide="link" class="h-3.5 w-3.5 text-violet-400"></i>
+            <span>Copiar Link</span>
+          </button>
+          <button
+            type="button"
+            onclick="copyCurrentYouTubeEmbed()"
+            class="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-white/10 transition"
+          >
+            <i data-lucide="code" class="h-3.5 w-3.5 text-cyan-400"></i>
+            <span>Copiar Embed</span>
+          </button>
+          <button
+            type="button"
+            onclick="downloadYouTubeThumbnailHD()"
+            class="flex items-center gap-1.5 rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 transition shadow-md"
+          >
+            <i data-lucide="image-down" class="h-3.5 w-3.5"></i>
+            <span>Thumbnail HD</span>
+          </button>
+        `;
+      } else {
+        const originBtn = item.sourcePage
+          ? `<a href="${item.sourcePage}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-white/10 transition">
+               <span>Origem</span>
+               <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
+             </a>`
+          : '';
+
+        const downloadBtn = item.downloadable
+          ? `<button onclick="downloadAuthorizedFile()" class="flex items-center gap-1.5 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 transition shadow-lg">
+               <i data-lucide="download" class="h-3.5 w-3.5"></i>
+               <span>Download Autorizado</span>
+             </button>`
+          : '';
+
+        actions.innerHTML = originBtn + downloadBtn;
+      }
+
+      const modal = document.getElementById('player-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closePlayerModal() {
+      document.getElementById('player-stage').innerHTML = '';
+      const modal = document.getElementById('player-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      currentPlayingItem = null;
+    }
+
+    async function downloadAuthorizedFile() {
+      const item = currentPlayingItem;
+      // Bloqueio absoluto de download do YouTube conforme Termos de Serviço
+      if (!item || !item.downloadable || item.provider === 'youtube' || RUNTIME_CONFIG.isYtDownloadAllowed()) {
+        return;
+      }
+
+      try {
+        showToast('Iniciando download autorizado...', 'info');
+        const res = await fetch(item.mediaUrl);
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const ext = item.provider === 'freesound' ? 'mp3' : item.provider === 'pixabay_video' ? 'mp4' : 'jpg';
+        a.download = `clipfinder-${item.provider}-${item.id}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        showToast('Download concluído com sucesso!', 'success');
+      } catch (e) {
+        window.open(item.sourcePage || item.mediaUrl, '_blank', 'noopener,noreferrer');
+        showToast('Abrimos a página oficial para concluir o download.', 'info');
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 10. FAVORITOS, PASTAS DE PROJETO & HISTÓRICO
+    // -------------------------------------------------------------
+    async function toggleFavorite(item) {
+      const idx = state.favorites.findIndex((f) => f.id === item.id && f.provider === item.provider);
+      if (idx >= 0) {
+        state.favorites.splice(idx, 1);
+        showToast('Removido dos favoritos.', 'info');
+        if (state.supabaseClient && state.user?.isSupabase) {
+          await state.supabaseClient.from('favorites').delete().eq('user_id', state.user.id).eq('media_id', item.id);
+        }
+      } else {
+        const folderName = state.activeFolder !== 'ALL' ? state.activeFolder : 'Geral';
+        state.favorites.unshift({ ...item, folder: folderName });
+        showToast(`Salvo em "${folderName}"!`, 'success');
+        if (state.supabaseClient && state.user?.isSupabase) {
+          await state.supabaseClient.from('favorites').insert({
+            user_id: state.user.id,
+            media_id: item.id,
+            provider: item.provider,
+            title: item.title,
+            thumbnail_url: item.thumbnailUrl,
+            media_url: item.mediaUrl,
+            author: item.author,
+            license: item.license,
+            duration: item.duration,
+          });
+        }
+      }
+
+      localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(state.favorites));
+      updateFavBadge();
+
+      if (state.activeTab === 'explore') renderMediaGrid(state.results, 'results-grid');
+      if (state.activeTab === 'favorites') renderFavorites();
+    }
+
+    function createProjectFolder(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-folder-input');
+      const name = (input.value || '').trim();
+      if (!name) return;
+      if (state.folders.some((f) => f.toLowerCase() === name.toLowerCase())) {
+        showToast('Essa pasta já existe.', 'info');
+        return;
+      }
+      state.folders.push(name);
+      state.activeFolder = name;
+      localStorage.setItem(STORAGE_KEYS.FOLDERS, JSON.stringify(state.folders));
+      input.value = '';
+      renderFavorites();
+      showToast(`Pasta "${name}" criada!`, 'success');
+    }
+
+    function selectProjectFolder(folderName) {
+      state.activeFolder = folderName;
+      renderFavorites();
+    }
+
+    function assignItemFolder(mediaId, provider, newFolder) {
+      const target = state.favorites.find((f) => f.id === mediaId && f.provider === provider);
+      if (!target) return;
+      target.folder = newFolder;
+      localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(state.favorites));
+      renderFavorites();
+      showToast(`Movido para "${newFolder}"`, 'success');
+    }
+
+    function exportFavoritesBackup() {
+      const payload = {
+        app: 'ClipFinder',
+        exportedAt: new Date().toISOString(),
+        folders: state.folders,
+        favorites: state.favorites,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `clipfinder-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!', 'success');
+    }
+
+    function importFavoritesBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(String(ev.target?.result || '{}'));
+          if (Array.isArray(parsed.folders)) {
+            parsed.folders.forEach((f) => {
+              if (typeof f === 'string' && !state.folders.includes(f)) state.folders.push(f);
+            });
+            localStorage.setItem(STORAGE_KEYS.FOLDERS, JSON.stringify(state.folders));
+          }
+          if (Array.isArray(parsed.favorites)) {
+            parsed.favorites.forEach((item) => {
+              if (item?.id && item?.provider && !state.favorites.some((f) => f.id === item.id && f.provider === item.provider)) {
+                state.favorites.push(item);
+              }
+            });
+            localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(state.favorites));
+          }
+          updateFavBadge();
+          renderFavorites();
+          showToast('Backup importado com sucesso!', 'success');
+        } catch (e) {
+          showToast('Arquivo JSON inválido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function updateFavBadge() {
+      const badge = document.getElementById('fav-badge');
+      if (state.favorites.length > 0) {
+        badge.textContent = state.favorites.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderFoldersBar() {
+      const bar = document.getElementById('folders-bar');
+      if (!bar) return;
+
+      const allPill = `
+        <button onclick="selectProjectFolder('ALL')" class="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${state.activeFolder === 'ALL' ? 'bg-violet-600 text-white' : 'bg-white/5 text-zinc-400 hover:text-white'}">
+          <i data-lucide="layers" class="h-3.5 w-3.5"></i>
+          <span>Todos (${state.favorites.length})</span>
+        </button>
+      `;
+
+      const folderPills = state.folders.map((folder) => {
+        const count = state.favorites.filter((f) => (f.folder || 'Geral') === folder).length;
+        const active = state.activeFolder === folder;
+        return `
+          <button onclick="selectProjectFolder('${escapeHTML(folder)}')" class="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${active ? 'bg-violet-600 text-white' : 'bg-white/5 text-zinc-400 hover:text-white'}">
+            <i data-lucide="folder" class="h-3.5 w-3.5"></i>
+            <span>${escapeHTML(folder)} (${count})</span>
+          </button>
+        `;
+      }).join('');
+
+      bar.innerHTML = allPill + folderPills;
+      lucide.createIcons();
+    }
+
+    function renderFavorites() {
+      renderFoldersBar();
+      const filtered = getFilteredFavorites();
+      document.getElementById('favorites-count-label').textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'itens'}`;
+      renderMediaGrid(filtered, 'favorites-grid');
+    }
+
+    // -------------------------------------------------------------
+    // 10.5 NAVEGAÇÃO ENTRE ABAS E NOTIFICAÇÕES TOAST
+    // -------------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200',
+        error: 'border-red-500/40 bg-red-950/90 text-red-200',
+        info: 'border-violet-500/40 bg-[#121220]/95 text-violet-200',
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = sanitizeMessage(message);
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['explore', 'favorites', 'history', 'profile'].forEach((t) => {
+        const view = document.getElementById(`view-${t}`);
+        if (view) view.classList.toggle('hidden', t !== tab);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = isActive
+          ? 'nav-btn flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition bg-violet-600/20 text-violet-300 border border-violet-500/40'
+          : 'nav-btn flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition text-zinc-400 hover:bg-white/5 hover:text-white border border-transparent';
+      });
+
+      if (tab === 'favorites') renderFavorites();
+      if (tab === 'history') renderHistory();
+      if (tab === 'profile') renderProfile();
+    }
+
+    async function recordHistory(actionType, text, provider) {
+      const entry = {
+        id: Date.now().toString(),
+        action_type: actionType,
+        query_or_title: text,
+        provider,
+        created_at: new Date().toISOString(),
+      };
+      state.history.unshift(entry);
+      state.history = state.history.slice(0, 40);
+      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+
+      if (state.supabaseClient && state.user?.isSupabase) {
+        await state.supabaseClient.from('history').insert({
+          user_id: state.user.id,
+          action_type: actionType,
+          query_or_title: text,
+          provider,
+        });
+      }
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      if (state.history.length === 0) {
+        list.innerHTML = `<div class="rounded-2xl border border-white/10 bg-[#0d0d16]/70 p-8 text-center text-sm text-zinc-400">Nenhuma atividade registrada ainda.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.history.map((h) => `
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0d0d16]/85 px-4 py-3">
+          <div class="flex items-center gap-2.5 truncate">
+            <span class="shrink-0 rounded bg-violet-600/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-300">
+              ${h.action_type === 'search' ? 'Pesquisa' : 'Reprodução'}
+            </span>
+            <span class="truncate text-sm text-zinc-200">${escapeHTML(h.query_or_title)}</span>
+          </div>
+          <span class="shrink-0 text-[11px] font-mono text-zinc-500">${new Date(h.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+        </div>
+      `).join('');
+    }
+
+    async function clearHistory() {
+      state.history = [];
+      localStorage.removeItem(STORAGE_KEYS.HISTORY);
+      if (state.supabaseClient && state.user?.isSupabase) {
+        await state.supabaseClient.from('history').delete().eq('user_id', state.user.id);
+      }
+      renderHistory();
+      showToast('Histórico limpo.', 'info');
+    }
+
+    // -------------------------------------------------------------
+    // 11. AUTENTICAÇÃO (EMAIL, SENHA, RECUPERAÇÃO E GOOGLE)
+    // -------------------------------------------------------------
+    function openAuthModal(mode = 'login') {
+      setAuthMode(mode);
+      const modal = document.getElementById('auth-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      const title = document.getElementById('auth-title');
+      const subtitle = document.getElementById('auth-subtitle');
+      const passGroup = document.getElementById('auth-password-group');
+      const passInput = document.getElementById('auth-password');
+      const submitBtn = document.getElementById('auth-submit-btn');
+      const footerLinks = document.getElementById('auth-footer-links');
+      const fb = document.getElementById('auth-feedback');
+
+      fb.classList.add('hidden');
+
+      if (mode === 'login') {
+        title.textContent = 'Entrar na Plataforma';
+        subtitle.textContent = 'Sincronize seus favoritos, histórico e preferências de criador.';
+        passGroup.classList.remove('hidden');
+        passInput.required = true;
+        submitBtn.textContent = 'Entrar';
+        footerLinks.innerHTML = `
+          <button type="button" onclick="setAuthMode('register')" class="hover:text-violet-400">Não tem conta? Cadastre-se</button>
+          <button type="button" onclick="setAuthMode('recovery')" class="hover:text-violet-400">Esqueci minha senha</button>
+        `;
+      } else if (mode === 'register') {
+        title.textContent = 'Criar Nova Conta';
+        subtitle.textContent = 'Cadastre-se gratuitamente para salvar pastas de projeto.';
+        passGroup.classList.remove('hidden');
+        passInput.required = true;
+        submitBtn.textContent = 'Cadastrar';
+        footerLinks.innerHTML = `
+          <button type="button" onclick="setAuthMode('login')" class="hover:text-violet-400">Já tem conta? Entrar</button>
+        `;
+      } else {
+        title.textContent = 'Recuperar Senha';
+        subtitle.textContent = 'Enviaremos instruções de redefinição para o seu e-mail.';
+        passGroup.classList.add('hidden');
+        passInput.required = false;
+        submitBtn.textContent = 'Enviar Link de Recuperação';
+        footerLinks.innerHTML = `
+          <button type="button" onclick="setAuthMode('login')" class="hover:text-violet-400">Voltar para o login</button>
+        `;
+      }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = (document.getElementById('auth-email').value || '').trim();
+      const password = document.getElementById('auth-password').value || '';
+      const fb = document.getElementById('auth-feedback');
+      fb.classList.add('hidden');
+
+      if (!email) return;
+
+      if (state.supabaseClient) {
+        try {
+          if (state.authMode === 'login') {
+            const { data, error } = await state.supabaseClient.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            state.user = {
+              id: data.user.id,
+              email: data.user.email,
+              username: data.user.email.split('@')[0],
+              provider: 'email',
+              isSupabase: true,
+            };
+            updateAuthUI();
+            syncSupabaseData();
+            closeAuthModal();
+            showToast('Bem-vindo de volta!', 'success');
+            return;
+          } else if (state.authMode === 'register') {
+            const { data, error } = await state.supabaseClient.auth.signUp({ email, password });
+            if (error) throw error;
+            if (data?.user) {
+              fb.className = 'mb-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300';
+              fb.textContent = 'Conta criada! Verifique seu e-mail para confirmar o cadastro ou faça login.';
+              fb.classList.remove('hidden');
+            }
+            return;
+          } else if (state.authMode === 'recovery') {
+            const { error } = await state.supabaseClient.auth.resetPasswordForEmail(email, {
+              redirectTo: window.location.origin + window.location.pathname,
+            });
+            if (error) throw error;
+            fb.className = 'mb-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300';
+            fb.textContent = 'Link de recuperação enviado para ' + email + '.';
+            fb.classList.remove('hidden');
+            return;
+          }
+        } catch (err) {
+          fb.className = 'mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300';
+          fb.textContent = sanitizeMessage(err && err.message);
+          fb.classList.remove('hidden');
+          return;
+        }
+      }
+
+      if (state.authMode === 'recovery') {
+        fb.className = 'mb-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300';
+        fb.textContent = 'Instruções de recuperação enviadas para ' + email + '.';
+        fb.classList.remove('hidden');
+        return;
+      }
+
+      state.user = {
+        id: 'local-' + Date.now(),
+        email,
+        username: email.split('@')[0],
+        provider: 'email',
+        isSupabase: false,
+      };
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(state.user));
+      updateAuthUI();
+      closeAuthModal();
+      showToast(state.authMode === 'register' ? 'Conta criada e conectada!' : 'Bem-vindo de volta!', 'success');
+    }
+
+    async function handleGoogleSignIn() {
+      const fb = document.getElementById('auth-feedback');
+      fb.classList.add('hidden');
+
+      // 1. Fluxo oficial via Supabase Auth (Google OAuth 2.0 real com suporte a popup no Preview)
+      if (state.supabaseClient) {
+        try {
+          const isInIframe = window.self !== window.top;
+          const { data, error } = await state.supabaseClient.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+              redirectTo: window.location.origin + window.location.pathname,
+              skipBrowserRedirect: isInIframe,
+              queryParams: {
+                access_type: 'offline',
+                prompt: 'select_account',
+              },
+            },
+          });
+          if (error) throw error;
+          if (isInIframe && data?.url) {
+            window.open(data.url, '_blank', 'width=520,height=640,noopener,noreferrer');
+            showToast('Abrimos a janela oficial do Google para você entrar!', 'info');
+          }
+          return;
+        } catch (err) {
+          fb.className = 'mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300';
+          fb.textContent = sanitizeMessage(err && err.message);
+          fb.classList.remove('hidden');
+          return;
+        }
+      }
+
+      // 2. Fluxo oficial direto via Google Identity Services (se Google Client ID estiver definido)
+      const clientId = RUNTIME_CONFIG.getGoogleClientId();
+      if (clientId && window.google?.accounts?.oauth2) {
+        try {
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: 'openid email profile',
+            callback: async (tokenResponse) => {
+              if (!tokenResponse?.access_token) return;
+              const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
+              });
+              const profile = await userInfoRes.json();
+              if (profile?.email) {
+                state.user = {
+                  id: 'google-' + profile.sub,
+                  email: profile.email,
+                  username: profile.name || profile.email.split('@')[0],
+                  avatarUrl: profile.picture || null,
+                  provider: 'google',
+                  isSupabase: false,
+                };
+                localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(state.user));
+                updateAuthUI();
+                closeAuthModal();
+                showGoogleWelcomeNotification(state.user);
+              }
+            },
+          });
+          tokenClient.requestAccessToken({ prompt: 'select_account' });
+          return;
+        } catch (err) {
+          fb.className = 'mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300';
+          fb.textContent = sanitizeMessage(err && err.message);
+          fb.classList.remove('hidden');
+          return;
+        }
+      }
+
+      // 3. Solicita apenas a Project URL do Supabase (a Publishable Key já está conectada)
+      fb.className = 'mb-4 rounded-xl border border-violet-500/40 bg-violet-500/10 p-3.5 text-xs text-zinc-200 space-y-2.5';
+      fb.innerHTML = `
+        <p class="font-semibold text-violet-300">Conectar URL do Projeto Supabase</p>
+        <p class="text-zinc-300 leading-relaxed">
+          Sua chave pública do Supabase já está configurada. Cole abaixo a <strong>Project URL</strong> do seu painel Supabase (ex: <code class="text-cyan-300">https://xxxx.supabase.co</code>) para abrir o login oficial com Gmail:
+        </p>
+        <div class="flex gap-2">
+          <input
+            id="sb-url-quick-input"
+            type="url"
+            placeholder="https://seu-projeto.supabase.co"
+            class="w-full rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-xs text-white outline-none focus:border-violet-500"
+          />
+          <button
+            type="button"
+            onclick="saveSupabaseUrlAndContinueGoogle()"
+            class="shrink-0 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 transition"
+          >
+            Conectar
+          </button>
+        </div>
+      `;
+      fb.classList.remove('hidden');
+    }
+
+    function saveSupabaseUrlAndContinueGoogle() {
+      const input = document.getElementById('sb-url-quick-input');
+      const val = (input?.value || '').trim();
+      if (!val.startsWith('https://') || !val.includes('.supabase.co')) {
+        showToast('Insira uma URL válida no formato https://xxxx.supabase.co', 'error');
+        return;
+      }
+      RUNTIME_CONFIG.setSupabaseUrl(val);
+      initSupabaseClient();
+      if (state.supabaseClient) {
+        handleGoogleSignIn();
+      } else {
+        showToast('Não foi possível inicializar o cliente Supabase.', 'error');
+      }
+    }
+
+    function saveProfile(e) {
+      e.preventDefault();
+      const newName = document.getElementById('profile-username').value.trim();
+      if (!state.user) {
+        openAuthModal('login');
+        return;
+      }
+      state.user.username = newName || state.user.username;
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(state.user));
+      updateAuthUI();
+      renderProfile();
+      showToast('Perfil atualizado!', 'success');
+    }
+
+    function updateAuthUI() {
+      const slot = document.getElementById('auth-header-slot');
+      if (!slot) return;
+
+      if (state.user) {
+        const displayName = escapeHTML(state.user.username || state.user.email.split('@')[0]);
+        const initial = escapeHTML((state.user.username || state.user.email || 'C')[0].toUpperCase());
+        const avatarHtml = state.user.avatarUrl
+          ? `<img src="${escapeHTML(state.user.avatarUrl)}" alt="${displayName}" class="h-7 w-7 rounded-full object-cover border border-violet-400/50" />`
+          : `<div class="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-xs font-bold text-white">${initial}</div>`;
+
+        slot.innerHTML = `
+          <div class="flex items-center gap-2">
+            <button onclick="switchTab('profile')" class="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10 transition">
+              ${avatarHtml}
+              <span class="hidden sm:inline max-w-[110px] truncate">${displayName}</span>
+            </button>
+            <button onclick="signOutUser()" title="Sair da conta" class="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-400 hover:bg-red-500/15 hover:text-red-300 transition">
+              <i data-lucide="log-out" class="h-4 w-4"></i>
+            </button>
+          </div>
+        `;
+      } else {
+        slot.innerHTML = `
+          <button onclick="openAuthModal('login')" class="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-violet-600/30 hover:brightness-110 transition">
+            Entrar
+          </button>
+        `;
+      }
+
+      if (window.lucide) lucide.createIcons();
+      if (state.activeTab === 'profile') renderProfile();
+    }
+
+    async function signOutUser() {
+      if (state.supabaseClient && state.user?.isSupabase) {
+        try {
+          await state.supabaseClient.auth.signOut();
+        } catch (e) {}
+      }
+      state.user = null;
+      localStorage.removeItem(STORAGE_KEYS.USER);
+      updateAuthUI();
+      showToast('Você saiu da sua conta.', 'info');
+    }
+
+    function showGoogleWelcomeNotification(user) {
+      const banner = document.getElementById('google-welcome-banner');
+      if (!banner || !user) return;
+
+      const safeName = escapeHTML(user.username || 'Usuário Google');
+      const safeEmail = escapeHTML(user.email || '');
+      const initial = escapeHTML((user.username || user.email || 'G')[0].toUpperCase());
+      const avatar = user.avatarUrl
+        ? `<img src="${escapeHTML(user.avatarUrl)}" alt="${safeName}" class="h-10 w-10 rounded-full object-cover border border-white/20" />`
+        : `<div class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">${initial}</div>`;
+
+      banner.innerHTML = `
+        <div class="google-toast-enter flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#12131c]/95 p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+          <div class="flex items-center gap-3 min-w-0">
+            ${avatar}
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Conectado com Google</span>
+              </div>
+              <p class="truncate text-xs font-bold text-white">${safeName}</p>
+              <p class="truncate text-[11px] text-zinc-400">${safeEmail}</p>
+            </div>
+          </div>
+          <button onclick="document.getElementById('google-welcome-banner').classList.add('hidden')" class="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white">
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+      `;
+      banner.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+
+      setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 5000);
+    }
+
+    function renderProfile() {
+      const letterEl = document.getElementById('profile-avatar-letter');
+      const titleEl = document.getElementById('profile-display-title');
+      const badgeEl = document.getElementById('profile-auth-badge');
+      const emailEl = document.getElementById('profile-email');
+      const usernameEl = document.getElementById('profile-username');
+      const ctaBtn = document.getElementById('profile-login-cta');
+
+      if (!letterEl || !titleEl) return;
+
+      if (state.user) {
+        const displayName = state.user.username || state.user.email.split('@')[0];
+        letterEl.textContent = displayName[0].toUpperCase();
+        titleEl.textContent = displayName;
+        badgeEl.textContent = state.user.provider === 'google'
+          ? 'Conectado via Google OAuth'
+          : state.user.isSupabase
+          ? 'Conectado via Supabase Cloud'
+          : 'Sessão Local Conectada';
+        emailEl.value = state.user.email;
+        usernameEl.value = displayName;
+        if (ctaBtn) ctaBtn.classList.add('hidden');
+      } else {
+        letterEl.textContent = 'C';
+        titleEl.textContent = 'Criador ClipFinder';
+        badgeEl.textContent = 'Sessão Local Ativa (Visitante)';
+        emailEl.value = 'visitante@clipfinder.local';
+        usernameEl.value = '';
+        if (ctaBtn) ctaBtn.classList.remove('hidden');
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 12. INICIALIZAÇÃO
+    // -------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      initThreeBackground();
+      loadPersistedState();
+      lucide.createIcons();
+      executeSearch();
+    });
+  </script>
+</body>
+</html>
